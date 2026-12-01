@@ -36,6 +36,15 @@
         write(k, event);
         return {event, offline: false};
     }
+    function errorMessage(error) {
+        if (error instanceof TypeError) return "ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کنید.";
+        if (error?.status >= 500) return "سرور موقتاً در دسترس نیست. لطفاً دوباره تلاش کنید.";
+        if ([401,403,404].includes(error?.status) || /invalid.*(token|link)|access denied|not found|unauthorized|forbidden/i.test(error?.message || "")) return "شما به این پرسشنامه دسترسی ندارید یا لینک معتبر نیست.";
+        return "انجام درخواست ممکن نشد. لطفاً دوباره تلاش کنید.";
+    }
+    async function currentState(token,eventId) {
+        return check(await rpc("get_survey_by_token", {p_token:token,p_event_id:eventId}));
+    }
     async function claim(token, eventId) {
         requireEvent(eventId);
         const d = check(await rpc("claim_window_survey", {p_event_id: eventId, p_access_token: token}));
@@ -89,7 +98,7 @@
         return sent;
     }
     function flushQueue() { if (!flushing) flushing=flush().finally(()=>{flushing=null;}); return flushing; }
-    window.CloudSurveyApi={load,submit,claim,decline,flushQueue};
+    window.CloudSurveyApi={load,submit,claim,decline,flushQueue,errorMessage,currentState};
     window.addEventListener("online",()=>flushQueue().catch(console.error));
     if (navigator.onLine) flushQueue().catch(console.error);
 })();

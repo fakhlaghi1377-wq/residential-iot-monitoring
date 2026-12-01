@@ -1,5 +1,5 @@
 const PREFIX = "residential-iot-monitoring-surveys-";
-const CACHE = PREFIX + "v2";
+const CACHE = PREFIX + "v3";
 const ASSETS = [
   "index.html",
   "daily.html",
@@ -86,7 +86,7 @@ const ASSETS = [
 ];
 const urls = new Set(ASSETS.map(p => new URL(p, self.registration.scope).href));
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...urls])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([...urls].map(url => new Request(url, {cache:"reload"})))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -101,7 +101,7 @@ self.addEventListener("fetch", event => {
   if (!urls.has(url.href)) return;
   // Only public static assets are cached, never token-bearing request URLs.
   event.respondWith((async () => {
-    try { return await fetch(req); }
+    try { return await fetch(req, {cache:"no-cache"}); }
     catch (_) {
       const cached = await (await caches.open(CACHE)).match(url.href);
       return cached || Response.error();

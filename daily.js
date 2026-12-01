@@ -244,7 +244,7 @@ async function loadSurvey() {
         loadedSurvey = loaded.event;
     } catch (error) {
         console.error(error);
-        showError("پرسشنامه بارگذاری نشد. اتصال اینترنت را بررسی کنید.");
+        showError(window.CloudSurveyApi.errorMessage(error));
         return;
     }
 
@@ -264,6 +264,7 @@ async function loadSurvey() {
     badge.classList.remove("hidden");
 
     if (loadedSurvey.status === "COMPLETED") {
+        document.querySelector("#success-view p").textContent = "این پرسشنامه قبلاً تکمیل شده است.";
         showView("success");
         return;
     }
@@ -402,9 +403,17 @@ async function submitSurvey(event) {
     } catch (error) {
         console.error(error);
         setBusy(submitButton, false);
-        formError.textContent =
-            (error && error.data && error.data.message) ||
-            "ثبت پاسخ انجام نشد. دوباره تلاش کنید.";
+        if (!(error instanceof TypeError)) {
+            try {
+                const state = await window.CloudSurveyApi.currentState(accessToken,eventId);
+                if (state.status === "COMPLETED") {
+                    document.querySelector("#success-view p").textContent = "این پرسشنامه قبلاً تکمیل شده است.";
+                    showView("success"); return;
+                }
+                if (["EXPIRED","UNANSWERED","CLOSED"].includes(state.status) || !(Date.parse(state.expires_at)>Date.now())) { showView("closed"); return; }
+            } catch (refreshError) { formError.textContent = window.CloudSurveyApi.errorMessage(refreshError); return; }
+        }
+        formError.textContent = window.CloudSurveyApi.errorMessage(error);
     } finally {
         submitting = false;
         setBusy(submitButton, false);
