@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+    <meta name="theme-color" content="#137f74">
+    <title>پرسشنامه روزانه کیفیت محیط داخل</title>
+    <link rel="preload" as="image" href="./icons/window-open.png" fetchpriority="high">
+    <link rel="stylesheet" href="./daily.css?v=20260801-responsive-design-system">
+</head>
+<body>
+<main class="survey-shell">
+<section class="survey-card">
+    <header class="brand-row">
+        <div class="brand-icon">🏡</div>
+        <div>
+            <h1>پرسشنامه آسایش و محیط داخل</h1>
+            <p>لطفاً شرایط فعلی خود و فضای اطراف را ثبت کنید</p>
+            <span id="survey-slot-badge" class="slot-badge hidden">--</span>
+        </div>
+    </header>
+
+    <div id="loading-view" class="view active status-view">
+        <div class="spinner"></div>
+        <p>در حال دریافت پرسشنامه...</p>
+    </div>
+
+    <div id="error-view" class="view status-view">
+        <div class="message-icon error-icon">!</div>
+        <h2>امکان نمایش پرسشنامه نیست</h2>
+        <p id="error-message">لینک پرسشنامه معتبر نیست.</p>
+    </div>
+
+    <div id="intro-view" class="view">
+        <div class="hero-window"><img src="./icons/window-open.png" loading="eager" decoding="async" fetchpriority="high" alt="پنجره باز"></div>
+        <div class="event-box">
+            <span>نوبت پرسشنامه</span>
+            <strong id="scheduled-time">--</strong>
+            <small id="occupant-code">--</small>
+            <small id="unit-code">--</small>
+        </div>
+        <h2>ثبت وضعیت فعلی شما</h2>
+        <p class="helper-text">پاسخ‌دادن حدود ۲ تا ۳ دقیقه زمان می‌برد.</p>
+        <div class="button-stack">
+            <button id="start-button" class="button primary">شروع پرسشنامه</button>
+        </div>
+    </div>
+
+    <form id="survey-form" class="view" novalidate>
+        <div class="progress-row">
+            <span id="progress-label">سؤال ۱ از ۱۳</span>
+            <strong>حدود ۲ تا ۳ دقیقه</strong>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+            <div id="progress-bar" class="progress-bar"></div>
+        </div>
+
+        <section class="survey-step active" data-question="1" data-accent="green">
+            <fieldset>
+                <legend><span class="question-number">۱</span> اکنون در کدام قسمت خانه هستید؟</legend>
+                <div class="visual-grid room-grid">
+                    <label class="visual-option"><input type="radio" name="current_room" value="bedroom" required><span><b class="custom-option-icon"><img src="./icons/bedroom.png" alt="اتاق خواب" loading="lazy" decoding="async"></b><em>اتاق خواب</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="current_room" value="living_room"><span><b class="custom-option-icon"><img src="./icons/living-room.png" alt="اتاق نشیمن" loading="lazy" decoding="async"></b><em>اتاق نشیمن</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="current_room" value="kitchen"><span><b class="custom-option-icon"><img src="./icons/kitchen.png" alt="آشپزخانه" loading="lazy" decoding="async"></b><em>آشپزخانه</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="current_room" value="work_study"><span><b class="custom-option-icon"><img src="./icons/home-office.png" alt="اتاق کار یا مطالعه" loading="lazy" decoding="async"></b><em>اتاق کار یا مطالعه</em><i></i></span></label>
+                    <label class="visual-option wide"><input type="radio" name="current_room" value="other"><span><b class="custom-option-icon"><img src="./icons/other.png" alt="سایر" loading="lazy" decoding="async"></b><em>سایر</em><i></i></span></label>
+                </div>
+                <div id="current-room-other-wrap" class="other-input-wrap hidden">
+                    <label for="current_room_other" class="other-input-label">نام فضا را بنویسید:</label>
+                    <textarea id="current_room_other" name="current_room_other" maxlength="250" placeholder="مثلاً حیاط یا راهرو"></textarea>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="2" data-accent="blue">
+            <fieldset>
+                <legend><span class="question-number">۲</span> الان چند نفر در این فضا حضور دارند؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option"><input type="radio" name="occupancy_count" value="1" required><span><b class="custom-option-icon"><img src="./icons/one-person.png" alt="یک نفر" loading="lazy" decoding="async"></b><em>فقط خودم</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="occupancy_count" value="2"><span><b class="custom-option-icon"><img src="./icons/two-people.png" alt="دو نفر" loading="lazy" decoding="async"></b><em>دو نفر</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="occupancy_count" value="3_plus"><span><b class="custom-option-icon"><img src="./icons/three-people.png" alt="سه نفر یا بیشتر" loading="lazy" decoding="async"></b><em>سه نفر یا بیشتر</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+       <section class="survey-step" data-question="3" data-accent="orange">
+            <fieldset>
+                <legend><span class="question-number">۳</span> لباس فعلی شما بیشتر شبیه کدام است؟</legend>
+                <div class="option-grid single-column icon-list">
+                    <label><input type="radio" name="clothing_level" value="very_light" required><span><b class="custom-option-icon"><img src="./icons/clothing-very-light.png" alt="لباس بسیار سبک" loading="lazy" decoding="async"></b><em><strong>بسیار سبک</strong><small>مانند شلوارک و تاپ</small></em><i></i></span></label>
+                    <label><input type="radio" name="clothing_level" value="light"><span><b class="custom-option-icon"><img src="./icons/clothing-light.png" alt="لباس سبک" loading="lazy" decoding="async"></b><em><strong>سبک</strong><small>تی‌شرت و شلوار</small></em><i></i></span></label>
+                    <label><input type="radio" name="clothing_level" value="normal"><span><b class="custom-option-icon"><img src="./icons/clothing-normal.png" alt="لباس معمولی" loading="lazy" decoding="async"></b><em><strong>معمولی</strong><small>لباس آستین‌بلند یا پلیور نازک</small></em><i></i></span></label>
+                    <label><input type="radio" name="clothing_level" value="warm"><span><b class="custom-option-icon"><img src="./icons/clothing-warm.png" alt="لباس گرم" loading="lazy" decoding="async"></b><em><strong>گرم</strong><small>پلیور یا ژاکت</small></em><i></i></span></label>
+                    <label><input type="radio" name="clothing_level" value="very_warm"><span><b class="custom-option-icon"><img src="./icons/clothing-very-warm.png" alt="لباس بسیار گرم" loading="lazy" decoding="async"></b><em><strong>بسیار گرم</strong><small>چند لایه لباس</small></em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="4" data-accent="blue">
+            <fieldset>
+                <legend><span class="question-number">۴</span> اکنون سطح فعالیت خود را چگونه ارزیابی می‌کنید؟</legend>
+                <div class="option-grid single-column icon-list">
+                    <label><input type="radio" name="activity" value="low" required><span><b class="custom-option-icon"><img src="./icons/activity-low.png" alt="فعالیت کم" loading="lazy" decoding="async"></b><em><strong>کم</strong></em><i></i></span></label>
+                    <label><input type="radio" name="activity" value="medium"><span><b class="custom-option-icon"><img src="./icons/activity-medium.png" alt="فعالیت متوسط" loading="lazy" decoding="async"></b><em><strong>متوسط</strong></em><i></i></span></label>
+                    <label><input type="radio" name="activity" value="high"><span><b class="custom-option-icon"><img src="./icons/activity-high.png" alt="فعالیت زیاد" loading="lazy" decoding="async"></b><em><strong>زیاد</strong></em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="5" data-accent="blue">
+            <fieldset>
+                <legend><span class="question-number">۵</span> اکنون دمای اتاق را چگونه احساس می‌کنید؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option cold"><input type="radio" name="thermal_sensation" value="-1" required><span><b class="custom-option-icon"><img src="./icons/temperature-cold.png" alt="دمای سرد" loading="lazy" decoding="async"></b><em>سرد</em><i></i></span></label>
+                    <label class="visual-option neutral"><input type="radio" name="thermal_sensation" value="0"><span><b class="custom-option-icon"><img src="./icons/temperature-neutral.png" alt="دمای مناسب" loading="lazy" decoding="async"></b><em>مناسب</em><i></i></span></label>
+                    <label class="visual-option warm"><input type="radio" name="thermal_sensation" value="1"><span><b class="custom-option-icon"><img src="./icons/temperature-warm.png" alt="دمای گرم" loading="lazy" decoding="async"></b><em>گرم</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="6" data-accent="teal">
+            <fieldset>
+                <legend><span class="question-number">۶</span> ترجیح می‌دهید دمای اتاق چگونه باشد؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option warm"><input type="radio" name="thermal_preference" value="-1" required><span><b class="custom-option-icon"><img src="./icons/preference-warmer.png" alt="گرم‌تر" loading="lazy" decoding="async"></b><em>گرم‌تر</em><i></i></span></label>
+                    <label class="visual-option neutral"><input type="radio" name="thermal_preference" value="0"><span><b class="custom-option-icon"><img src="./icons/preference-no-change.png" alt="بدون تغییر" loading="lazy" decoding="async"></b><em>بدون تغییر</em><i></i></span></label>
+                    <label class="visual-option cold"><input type="radio" name="thermal_preference" value="1"><span><b class="custom-option-icon"><img src="./icons/preference-cooler.png" alt="خنک‌تر" loading="lazy" decoding="async"></b><em>خنک‌تر</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="7" data-accent="purple">
+            <fieldset>
+                <legend><span class="question-number">۷</span> در مجموع از دمای اتاق چقدر راضی هستید؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option bad"><input type="radio" name="temperature_satisfaction" value="1" required><span><b class="custom-option-icon"><img src="./icons/satisfaction-dissatisfied.png" alt="ناراضی" loading="lazy" decoding="async"></b><em>ناراضی</em><i></i></span></label>
+                    <label class="visual-option medium"><input type="radio" name="temperature_satisfaction" value="2"><span><b class="custom-option-icon"><img src="./icons/satisfaction-neutral.png" alt="خنثی" loading="lazy" decoding="async"></b><em>خنثی</em><i></i></span></label>
+                    <label class="visual-option good"><input type="radio" name="temperature_satisfaction" value="3"><span><b class="custom-option-icon"><img src="./icons/satisfaction-satisfied.png" alt="راضی" loading="lazy" decoding="async"></b><em>راضی</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="8" data-accent="green">
+            <fieldset>
+                <legend><span class="question-number">۸</span> کیفیت هوای اتاق را چگونه ارزیابی می‌کنید؟</legend>
+                <p class="question-hint">(با توجه به سنگینی هوا، وجود بو، میزان رطوبت یا گردوغبار)</p>
+                <div class="visual-grid three">
+                    <label class="visual-option bad"><input type="radio" name="air_freshness" value="-1" required><span><b class="custom-option-icon"><img src="./icons/air-stuffy.png" alt="هوای گرفته" loading="lazy" decoding="async"></b><em>گرفته</em><i></i></span></label>
+                    <label class="visual-option medium"><input type="radio" name="air_freshness" value="0"><span><b class="custom-option-icon"><img src="./icons/air-normal.png" alt="هوای معمولی" loading="lazy" decoding="async"></b><em>معمولی</em><i></i></span></label>
+                    <label class="visual-option good"><input type="radio" name="air_freshness" value="1"><span><b class="custom-option-icon"><img src="./icons/air-fresh.png" alt="هوای تازه" loading="lazy" decoding="async"></b><em>تازه</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="9" data-accent="blue">
+            <fieldset>
+                <legend><span class="question-number">۹</span> آیا جریان هوا را احساس می‌کنید؟</legend>
+                <div class="visual-grid two">
+                    <label class="visual-option good"><input type="radio" name="air_movement" value="1" required><span><b class="custom-option-icon"><img src="./icons/airflow-yes.png" alt="احساس جریان هوا" loading="lazy" decoding="async"></b><em>بله</em><i></i></span></label>
+                    <label class="visual-option neutral"><input type="radio" name="air_movement" value="0"><span><b class="custom-option-icon"><img src="./icons/airflow-no.png" alt="عدم احساس جریان هوا" loading="lazy" decoding="async"></b><em>خیر</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section id="air-source-step" class="survey-step conditional-step" data-question="10" data-condition="air-source" data-accent="orange">
+            <fieldset>
+                <legend><span class="question-number">۱۰</span> بیشترِ جریان هوایی که احساس می‌کنید از کجا می‌آید؟</legend>
+                <div class="option-grid single-column icon-list">
+                    <label><input type="radio" name="airflow_source" value="window" required><span><b class="custom-option-icon"><img src="./icons/source-window.png" alt="پنجره" loading="lazy" decoding="async"></b><em>پنجره</em><i></i></span></label>
+                    <label><input type="radio" name="airflow_source" value="hvac_vent"><span><b class="custom-option-icon"><img src="./icons/source-hvac.png" alt="دریچه کولر یا بخاری" loading="lazy" decoding="async"></b><em>دریچه کولر یا بخاری</em><i></i></span></label>
+                    <label><input type="radio" name="airflow_source" value="fan"><span><b class="custom-option-icon"><img src="./icons/source-fan.png" alt="پنکه" loading="lazy" decoding="async"></b><em>پنکه</em><i></i></span></label>
+                    <label><input type="radio" name="airflow_source" value="multiple"><span><b class="custom-option-icon"><img src="./icons/source-multiple.png" alt="چند منبع" loading="lazy" decoding="async"></b><em>از چند منبع</em><i></i></span></label>
+                    <label><input type="radio" name="airflow_source" value="unknown"><span><b class="custom-option-icon"><img src="./icons/source-unknown.png" alt="نمی‌دانم" loading="lazy" decoding="async"></b><em>نمی‌دانم</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="11" data-accent="purple">
+            <fieldset>
+                <legend><span class="question-number">۱۱</span> میزان نور اتاق را چگونه ارزیابی می‌کنید؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option low"><input type="radio" name="light_level" value="1" required><span><b class="custom-option-icon"><img src="./icons/light-low.png" alt="نور کم" loading="lazy" decoding="async"></b><em>کم</em><i></i></span></label>
+                    <label class="visual-option medium"><input type="radio" name="light_level" value="2"><span><b class="custom-option-icon"><img src="./icons/light-suitable.png" alt="نور مناسب" loading="lazy" decoding="async"></b><em>مناسب</em><i></i></span></label>
+                    <label class="visual-option high"><input type="radio" name="light_level" value="3"><span><b class="custom-option-icon"><img src="./icons/light-high.png" alt="نور زیاد" loading="lazy" decoding="async"></b><em>زیاد</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="12" data-accent="teal">
+            <fieldset>
+                <legend><span class="question-number">۱۲</span> در حال حاضر، بدون در نظر گرفتن علائم ناشی از بیماری، تا چه حد احساس خواب‌آلودگی، خستگی، سردرد، کاهش تمرکز یا کمبود هوا دارید؟</legend>
+                <div class="visual-grid three">
+                    <label class="visual-option"><input type="radio" name="sleepiness" value="1" required><span><b class="custom-option-icon"><img src="./icons/sleep-alert.png" alt="بدون علائم" loading="lazy" decoding="async"></b><em>اصلاً</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="sleepiness" value="2"><span><b class="custom-option-icon"><img src="./icons/sleep-low.png" alt="علائم کم" loading="lazy" decoding="async"></b><em>کم</em><i></i></span></label>
+                    <label class="visual-option"><input type="radio" name="sleepiness" value="3"><span><b class="custom-option-icon"><img src="./icons/sleep-high.png" alt="علائم زیاد" loading="lazy" decoding="async"></b><em>زیاد</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="13" data-accent="green">
+            <fieldset>
+                <legend><span class="question-number">۱۳</span> با در نظر گرفتن همه شرایط محیطی اتاق، اکنون در مجموع چقدر احساس راحتی می‌کنید؟</legend>
+                <p class="question-hint">(منظور فقط دمای اتاق نیست؛ کیفیت هوا، جریان هوا، نور و سایر شرایط محیطی را نیز در نظر بگیرید.)</p>
+                <div class="visual-grid three">
+                    <label class="visual-option bad"><input type="radio" name="overall_comfort" value="1" required><span><b class="custom-option-icon"><img src="./icons/comfort-uncomfortable.png" alt="ناراحت" loading="lazy" decoding="async"></b><em>ناراحت</em><i></i></span></label>
+                    <label class="visual-option medium"><input type="radio" name="overall_comfort" value="2"><span><b class="custom-option-icon"><img src="./icons/comfort-neutral.png" alt="خنثی" loading="lazy" decoding="async"></b><em>خنثی</em><i></i></span></label>
+                    <label class="visual-option good"><input type="radio" name="overall_comfort" value="3"><span><b class="custom-option-icon"><img src="./icons/comfort-comfortable.png" alt="راحت" loading="lazy" decoding="async"></b><em>راحت</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="survey-step" data-question="14" data-accent="blue">
+            <fieldset>
+                <legend><span class="question-number">۱۴</span> از زمان پرسشنامه قبلی، آیا پنجره را بسته‌اید؟</legend>
+                <div class="visual-grid two">
+                    <label class="visual-option neutral"><input type="radio" name="window_closed_since_previous" value="no" required><span><b class="custom-option-icon"><img src="./icons/window-not-closed.png" alt="پنجره را نبسته‌ام" loading="lazy" decoding="async"></b><em>خیر</em><i></i></span></label>
+                    <label class="visual-option good"><input type="radio" name="window_closed_since_previous" value="yes"><span><b class="custom-option-icon"><img src="./icons/window-closed.png" alt="پنجره را بسته‌ام" loading="lazy" decoding="async"></b><em>بله</em><i></i></span></label>
+                </div>
+            </fieldset>
+        </section>
+
+        <section id="closing-reason-step" class="survey-step conditional-step" data-question="15" data-condition="closing-reason" data-accent="orange">
+            <fieldset>
+                <legend><span class="question-number">۱۵</span> دلیل اصلی بستن پنجره چه بود؟</legend>
+                <div class="option-grid single-column icon-list">
+                    <label><input type="radio" name="window_closing_reason" value="felt_cold" required><span><b class="custom-option-icon"><img src="./icons/reason-cold.png" alt="احساس سرما" loading="lazy" decoding="async"></b><em>احساس سرما می‌کردم</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="temperature_became_comfortable"><span><b class="custom-option-icon"><img src="./icons/reason-temperature-comfortable.png" alt="دمای اتاق مناسب شده بود" loading="lazy" decoding="async"></b><em>دمای اتاق مناسب شده بود</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="outside_noise"><span><b class="custom-option-icon"><img src="./icons/reason-noise.png" alt="صدای بیرون" loading="lazy" decoding="async"></b><em>صدای بیرون آزاردهنده بود</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="outside_pollution_odor"><span><b class="custom-option-icon"><img src="./icons/reason-pollution.png" alt="آلودگی یا بوی بیرون" loading="lazy" decoding="async"></b><em>بوی نامطبوع یا آلودگی از بیرون وارد می‌شد</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="weather"><span><b class="custom-option-icon"><img src="./icons/reason-weather.png" alt="باد، باران یا شرایط نامناسب هوا" loading="lazy" decoding="async"></b><em>باد، باران یا شرایط نامناسب هوا</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="hvac_started"><span><b class="custom-option-icon"><img src="./icons/reason-hvac.png" alt="روشن کردن کولر یا بخاری" loading="lazy" decoding="async"></b><em>کولر یا بخاری را روشن کردم</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="privacy"><span><b class="custom-option-icon"><img src="./icons/reason-privacy.png" alt="حفظ حریم خصوصی" loading="lazy" decoding="async"></b><em>برای حفظ حریم خصوصی</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="security"><span><b class="custom-option-icon"><img src="./icons/reason-security.png" alt="مسائل امنیتی" loading="lazy" decoding="async"></b><em>به دلیل مسائل امنیتی</em><i></i></span></label>
+                    <label><input type="radio" name="window_closing_reason" value="other"><span><b class="custom-option-icon"><img src="./icons/reason-other.png" alt="سایر" loading="lazy" decoding="async"></b><em>سایر</em><i></i></span></label>
+                </div>
+                <div id="window-closing-reason-other-wrap" class="other-input-wrap hidden">
+                    <label for="window_closing_reason_other" class="other-input-label">دلیل را کوتاه بنویسید:</label>
+                    <textarea id="window_closing_reason_other" name="window_closing_reason_other" maxlength="250"></textarea>
+                </div>
+            </fieldset>
+        </section>
+
+        <p id="form-error" class="form-error" aria-live="polite"></p>
+        <div class="wizard-actions">
+            <button id="previous-button" type="button" class="button ghost compact-button hidden">سؤال قبلی</button>
+            <button id="next-button" type="button" class="button primary compact-button">سؤال بعدی</button>
+            <button id="submit-button" type="submit" class="button primary compact-button hidden">ثبت پاسخ‌ها</button>
+        </div>
+    </form>
+
+    <div id="success-view" class="view status-view">
+        <div class="message-icon success-icon">✓</div>
+        <h2>پاسخ شما ثبت شد</h2>
+        <p>از همکاری شما سپاسگزاریم. پاسخ‌های شما در بهبود کیفیت محیط داخل بسیار ارزشمند است.</p>
+    </div>
+
+    <div id="queued-view" class="view status-view">
+        <h2>پاسخ موقتاً ذخیره شد</h2>
+        <p>پاسخ هنوز در سرور ثبت نشده است. در صورت اتصال مجدد اینترنت، برنامه برای ارسال تلاش می‌کند. ثبت نهایی به مهلت پرسشنامه وابسته است.</p>
+    </div>
+    <div id="closed-view" class="view status-view">
+        <div class="message-icon neutral-icon">✓</div>
+        <h2>این پرسشنامه قبلاً تکمیل شده است</h2>
+        <p>برای این نوبت پاسخ دیگری قابل ثبت نیست.</p>
+    </div>
+
+    <footer>پاسخ‌ها با کد ناشناس ذخیره می‌شوند و نام واقعی نمایش داده نمی‌شود.</footer>
+</section>
+</main>
+
+<script src="./survey-config.js"></script>
+<script src="./cloud-survey.js"></script>
+<script src="./daily.js?v=residential-v8-19-7"></script>
+<script src="./register-sw.js"></script>
+</body>
+</html>
