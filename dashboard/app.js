@@ -554,7 +554,9 @@ async function fetchWindowSummary() {
 }
 async function fetchWindowHistory(hours) {
  const since=new Date(Date.now()-hours*3600000).toISOString();
- return fetchPagedRows((a,b)=>client.from(unitTable).select("id,recorded_at,window_id,window_event").eq("record_type","WINDOW_EVENT").gte("recorded_at",since).order("recorded_at").order("id").range(a,b),1000,10000);
+ const start=newestRecordedAt(historyCache.window)||since;
+ const incoming=await fetchPagedRows((a,b)=>client.from(unitTable).select("id,recorded_at,window_id,window_event").eq("record_type","WINDOW_EVENT").gte("recorded_at",start).order("recorded_at").order("id").range(a,b),1000,10000);
+ return pruneHistoryRows(mergeHistoryRows(historyCache.window,incoming,r=>String(r.id)),hours);
 }
 async function updateWindowSummary(rows) {
  rows.forEach((r,i)=>{const n=i+1;setText(`window-${n}-state`,r?.window_event||"Unknown");setText(`window-${n}-time`,r?formatDateTime(r.recorded_at):"No event");setText(`window-${n}-duration`,r?.window_duration_ms==null?"--":formatNumber(r.window_duration_ms/60000,1));});
@@ -959,7 +961,7 @@ async function refreshDashboard() {
             fetchEnergyHistory(hours),
             fetchWindowSummary(),
             fetchWindowHistory(hours),
-            fetchResearchSurveys()
+            (location.hash === "#surveys" && Date.now()-lastSurveyFetch >= 300000 ? fetchResearchSurveys() : Promise.resolve(null))
         ]);
 
         if (session?.user?.id !== refreshUser) { resetHistoryCache(); return; }
@@ -975,7 +977,7 @@ async function refreshDashboard() {
             surveyResult
         ] = results;
 
-        if (surveyResult.status === "fulfilled") renderResearchSurveys(surveyResult.value);
+        if (surveyResult.status === "fulfilled") { if (surveyResult.value) { renderResearchSurveys(surveyResult.value); lastSurveyFetch = Date.now(); } }
         else { surveyData = null; byId("survey-results").replaceChildren(); setText("survey-status", "Survey data unavailable: " + surveyResult.reason.message); }
 
         if (latestResult.status === "fulfilled") updateLatest(latestResult.value);
@@ -1068,10 +1070,13 @@ function startDashboard() {
 }
 
 let surveyData = null;
+let lastSurveyFetch = 0;
 async function allRows(table, columns) {
     const rows=[];
     for(let offset=0;;offset+=1000){
-        const {data,error}=await client.from(table).select(columns).order("id").range(offset,offset+999);
+        let q=client.from(table).select(columns);
+        if(table === "survey_events") q=q.in("survey_type",["DAILY_MORNING","DAILY_AFTERNOON","DAILY_EVENING","WINDOW_OPEN"]);
+        const {data,error}=await q.order("id").range(offset,offset+999);
         if(error) throw error;
         rows.push(...data); if(data.length<1000) return rows;
     }
@@ -1106,39 +1111,39 @@ function renderResearchSurveys(data){
 }
 function drawSurveys(){
     const root=byId("survey-results");root.replaceChildren();if(!surveyData)return;
-    const rows=surveyRows();setText("survey-status",`${rows.length} matching event/response rows · showing up to 200; CSV includes all matches`);
-    for(const kind of ["Initial","Daily","Window EMA"]){
+    const rows=surveyRows();setText("survey-status",`${rows.length} matching event/response rows`);
+    for(const kind of ["Daily","Window EMA"]){
         const section=document.createElement("article");section.className="data-card";const heading=document.createElement("h2");heading.textContent=kind;section.append(heading);
-        const matches=rows.filter(r=>kind==="Initial"?r.survey_type==="INITIAL":kind==="Daily"?r.survey_type.startsWith("DAILY"):r.survey_type==="WINDOW_OPEN");
+        const matches=rows.filter(r=>kind==="Daily"?r.survey_type.startsWith("DAILY"):r.survey_type==="WINDOW_OPEN");
         if(!matches.length){const p=document.createElement("p");p.textContent="No matching questionnaires";section.append(p);}
-        for(const r of matches.slice(0,200)){const d=document.createElement("details"), summary=document.createElement("summary"), pre=document.createElement("pre");summary.textContent=`Unit ${r.unit_id} · ${r.occupant_code} · ${r.survey_type} ${r.survey_slot||""} · ${r.status} · ${r.response_type||"No response"} · ${formatDateTime(r.submitted_at||r.scheduled_for||r.created_at)}`;pre.textContent=JSON.stringify(r.answers??{},null,2);pre.style.whiteSpace="pre-wrap";d.append(summary,pre);section.append(d);}root.append(section);
+        for(const r of matches){const d=document.createElement("details"), summary=document.createElement("summary"), pre=document.createElement("pre");summary.textContent=`Unit ${r.unit_id} · ${r.occupant_code} · ${r.survey_type} ${r.survey_slot||""} · ${r.status} · ${r.response_type||"No response"} · ${formatDateTime(r.submitted_at||r.scheduled_for||r.created_at)}`;pre.textContent=JSON.stringify(r.answers??{},null,2);pre.style.whiteSpace="pre-wrap";d.append(summary,pre);section.append(d);}root.append(section);
     }
 }
-function downloadCsv(name,rows){
-    if(!rows.length){alert("No data to export");return;}
-    const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
-    const cell=v=>{let s=v==null?"":typeof v==="object"?JSON.stringify(v):String(v);if(typeof v==="string"&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
-    const blob=new Blob(["\ufeff",keys.map(cell).join(","),"\r\n",rows.map(r=>keys.map(k=>cell(r[k])).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
 for(const id of ["survey-unit","survey-person","survey-type","survey-from","survey-to"])byId(id).addEventListener("change",drawSurveys);
-byId("survey-export").onclick=()=>downloadCsv("questionnaires",surveyRows());
-for(const [id,key] of [["export-indoor","environment"],["export-outdoor","outdoor"],["export-energy","energy"],["export-window","window"]])byId(id).onclick=()=>downloadCsv(`unit_${unit}_${key}`,historyCache[key]);
-byId("export-merged").onclick=()=>{
-    const nearest=(rows,time,limit)=>{let best=null,delta=limit+1;for(const r of rows){const d=Math.abs(Date.parse(r.recorded_at)-time);if(d<delta){best=r;delta=d;}}return delta<=limit?best:null;};
-    const prefix=(r,p)=>Object.fromEntries(Object.entries(r||{}).map(([k,v])=>[p+k,v]));
-    downloadCsv(`unit_${unit}_merged`,historyCache.environment.map(r=>({...r,...prefix(nearest(historyCache.energy,Date.parse(r.recorded_at),60000),"energy_"),...prefix(nearest(historyCache.outdoor,Date.parse(r.recorded_at),300000),"outdoor_")})));
-};
+window.addEventListener("hashchange",()=>{ if(location.hash==="#surveys") refreshDashboard(); });
+document.querySelector('[data-page-target="surveys"]').addEventListener("click",()=>refreshDashboard());
 let authGeneration = 0;
+let pendingUser = null;
 async function renderSession(newSession) {
+    const uid = newSession?.user?.id;
+    if (uid && session?.user?.id === uid) { session = newSession; return; }
+    if (uid && pendingUser === uid) return;
     const generation = ++authGeneration;
-    stopDashboard(); session = null; surveyData = null;
+    pendingUser = uid || null;
+    stopDashboard(); session = null; surveyData = null; lastSurveyFetch = 0;
     byId("survey-results").replaceChildren();
-    setHidden("dashboard-view", true); setHidden("login-view", false);
-    if (!newSession?.user) return;
-    const {data,error} = await client.from("dashboard_users").select("user_id").eq("user_id",newSession.user.id).maybeSingle();
+    setHidden("dashboard-view", true); setHidden("login-view", true);
+    setHidden("auth-loading", false);
+    if (!uid) { setHidden("auth-loading",true); setHidden("login-view",false); return; }
+    let result;
+    try { result = await client.from("dashboard_users").select("user_id").eq("user_id",uid).maybeSingle(); }
+    catch (error) { result = {error}; }
     if (generation !== authGeneration) return;
-    if (error || !data) { setText("login-message","Researcher access required."); return; }
+    pendingUser = null;
+    setHidden("auth-loading",true);
+    if (result.error || !result.data) { setHidden("login-view",false); setText("login-message",result.error ? "Unable to verify researcher access. Retry when connected." : "Researcher access required."); return; }
     session = newSession;
+    byId("password").value = "";
     setHidden("login-view",true); setHidden("dashboard-view",false);
     setText("signed-in-email",session.user.email); setText("login-message", "");
     startDashboard();
@@ -1171,7 +1176,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 client.auth.onAuthStateChange((_event, newSession) => setTimeout(()=>renderSession(newSession),0));
-client.auth.getSession().then(({ data }) => renderSession(data.session));
+
 
 byId("unit-select").value=unit;
 byId("unit-select").onchange=()=>{const u=new URL(location.href);u.searchParams.set("unit",byId("unit-select").value);location.assign(u);};

@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <section id="login-view" class="login-shell">
+    <p id="auth-loading" role="status" style="padding:24px">Restoring session…</p>
+    <section id="login-view" class="login-shell hidden">
         <form id="login-form" class="login-card">
             <div class="brand-mark">SB</div>
             <h1>Smart Building Dashboard</h1>
@@ -282,15 +283,10 @@
                 <div><h2>Research Questionnaires</h2><p id="survey-status" aria-live="polite">Loading…</p></div>
                 <label>Unit <select id="survey-unit"><option value="">All units</option><option>1</option><option>2</option></select></label>
                 <label>Occupant <select id="survey-person"><option value="">All occupants</option></select></label>
-                <label>Type <select id="survey-type"><option value="">All questionnaires</option><option value="INITIAL">Initial</option><option value="DAILY">Daily</option><option value="WINDOW_OPEN">Window EMA</option></select></label>
+                <label>Type <select id="survey-type"><option value="">All questionnaires</option><option value="DAILY">Daily (all)</option><option value="DAILY_MORNING">Daily – Morning</option><option value="DAILY_AFTERNOON">Daily – Afternoon</option><option value="DAILY_EVENING">Daily – Evening</option><option value="WINDOW_OPEN">Window EMA</option></select></label>
                 <label>From <input type="date" id="survey-from"></label><label>To <input type="date" id="survey-to"></label>
-                <button class="secondary-button" id="survey-export">Export filtered CSV</button>
             </section>
             <section id="survey-results" class="daily-events dashboard-page-section" data-dashboard-page="surveys"></section>
-            <section class="toolbar dashboard-page-section" data-dashboard-page="environment"><button class="secondary-button" id="export-indoor">Export indoor CSV</button><button class="secondary-button" id="export-merged">Export merged CSV</button></section>
-            <section class="toolbar dashboard-page-section" data-dashboard-page="outdoor"><button class="secondary-button" id="export-outdoor">Export outdoor CSV</button></section>
-            <section class="toolbar dashboard-page-section" data-dashboard-page="energy"><button class="secondary-button" id="export-energy">Export energy CSV</button></section>
-            <section class="toolbar dashboard-page-section" data-dashboard-page="window"><button class="secondary-button" id="export-window">Export window CSV</button></section>
             <section class="system-information">
                 <span>Cloud refresh: <strong>30 seconds</strong></span>
                 <span>Last refreshed: <strong id="last-refresh">--</strong></span>
