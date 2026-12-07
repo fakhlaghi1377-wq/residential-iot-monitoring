@@ -1,4 +1,312 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Residential IoT Dashboard</title><link rel="stylesheet" href="styles.css"></head><body>
-<section id="login-view" class="login-shell"><form id="login-form" class="login-card"><h1>Residential IoT Dashboard</h1><p>Research administrator sign in</p><label for="email">Email</label><input id="email" type="email" required autocomplete="username"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><button>Sign in</button><p id="login-message" role="alert"></p></form></section>
-<div id="dashboard-view" class="hidden"><header class="main-header"><div><h1>Residential IoT Dashboard</h1><p id="status" role="status">Waiting for data</p></div><div class="header-actions"><button id="logout" class="secondary-button">Sign out</button></div></header><main class="dashboard-container"><section class="toolbar"><label>Unit <select id="unit"><option value="2">Unit 2</option><option value="1">Unit 1 (new project)</option></select></label><label>History <select id="hours"><option>1</option><option>6</option><option selected>24</option><option>72</option></select> hours</label><button id="refresh">Refresh</button></section><nav class="dashboard-nav" id="nav"></nav><p id="updated"></p><section id="cards" class="cards-grid"></section><section id="charts" class="charts-grid"></section><section id="events"></section></main></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="../survey-config.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Smart Building Cloud Dashboard</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <section id="login-view" class="login-shell">
+        <form id="login-form" class="login-card">
+            <div class="brand-mark">SB</div>
+            <h1>Smart Building Dashboard</h1>
+            <p>Sign in to view private environmental, energy, and window data.</p>
+
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="username" required>
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+            <button id="login-button" type="submit">Sign in</button>
+            <p id="login-message" class="form-message" aria-live="polite"></p>
+        </form>
+    </section>
+
+    <div id="dashboard-view" class="hidden">
+        <header class="main-header">
+            <div>
+                <h1>Smart Building Dashboard</h1>
+                <p>Private cloud monitoring for environmental, energy, and window nodes</p>
+            </div>
+            <div class="header-actions"><label>Residential unit <select id="unit-select"><option value="1">Unit 1</option><option value="2">Unit 2</option></select></label>
+                <div class="connection-box">
+                    <span id="connection-dot" class="status-dot offline"></span>
+                    <span id="connection-text">Connecting…</span>
+                </div>
+                <button id="logout-button" class="secondary-button" type="button">Sign out</button>
+            </div>
+        </header>
+
+        <nav class="dashboard-nav" aria-label="Dashboard sections">
+            <button class="nav-button active" type="button" data-page-target="environment">Environment</button>
+            <button class="nav-button" type="button" data-page-target="outdoor">Outdoor Weather</button>
+            <button class="nav-button" type="button" data-page-target="energy">Energy, Cooling & Heating</button>
+            <button class="nav-button" type="button" data-page-target="window">Window</button>
+            <button class="nav-button" type="button" data-page-target="surveys">Questionnaires</button>
+        </nav>
+
+        <main class="dashboard-container">
+            <section class="toolbar dashboard-page-section" data-dashboard-page="environment">
+                <div>
+                    <h2>Environmental Conditions</h2>
+                    <p id="environment-time">Waiting for data…</p>
+                </div>
+                <label class="range-control" for="history-hours">
+                    History
+                    <select id="history-hours">
+                        <option value="1">Last hour</option>
+                        <option value="6">Last 6 hours</option>
+                        <option value="12">Last 12 hours</option>
+                        <option value="24" selected>Last 24 hours</option>
+                        <option value="72">Last 3 days</option>
+                    </select>
+                </label>
+            </section>
+
+            <section class="cards-grid dashboard-page-section" data-dashboard-page="environment">
+                <article class="data-card">
+                    <h3 id="co2-heading">CO₂</h3>
+                    <div class="value-row"><span id="co2-value" class="main-value">--</span><span class="unit">ppm</span></div>
+                    <p id="co2-status" class="status-label">No data</p>
+                </article>
+                <article class="data-card">
+                    <h3>SHT31 Temperature</h3>
+                    <div class="value-row"><span id="sht31-temperature" class="main-value">--</span><span class="unit">°C</span></div>
+                    <p class="sensor-label">Independent temperature sensor</p>
+                </article>
+                <article class="data-card">
+                    <h3>SHT31 Humidity</h3>
+                    <div class="value-row"><span id="sht31-humidity" class="main-value">--</span><span class="unit">%RH</span></div>
+                    <p class="sensor-label">Independent humidity sensor</p>
+                </article>
+                <article class="data-card unit1-only">
+                    <h3>SCD40 Temperature</h3>
+                    <div class="value-row"><span id="scd40-temperature" class="main-value">--</span><span class="unit">°C</span></div>
+                    <p class="sensor-label">Integrated SCD40 measurement</p>
+                </article>
+                <article class="data-card unit1-only">
+                    <h3>SCD40 Humidity</h3>
+                    <div class="value-row"><span id="scd40-humidity" class="main-value">--</span><span class="unit">%RH</span></div>
+                    <p class="sensor-label">Integrated SCD40 measurement</p>
+                </article>
+                <article class="data-card">
+                    <h3>Illuminance</h3>
+                    <div class="value-row"><span id="illuminance-value" class="main-value">--</span><span class="unit">lux</span></div>
+                    <p class="sensor-label">BH1750 light sensor</p>
+                </article>
+                <article class="data-card unit2-only"><h3>TVOC (SGP30)</h3><div class="value-row"><span id="tvoc-value" class="main-value">--</span><span class="unit">ppb</span></div></article><article class="data-card">
+                    <h3>Motion</h3>
+                    <div id="motion-badge" class="large-badge neutral">Unknown</div>
+                    <p class="sensor-label">HC-SR501 PIR motion detection</p>
+                </article>
+                <article class="data-card">
+                    <h3>Environmental Device</h3>
+                    <div id="environment-device" class="device-id">--</div>
+                    <p class="sensor-label">Connected sensor kit</p>
+                </article>
+            </section>
+
+            <section class="charts-heading dashboard-page-section" data-dashboard-page="environment">
+                <div>
+                    <h2>Environmental Trends</h2>
+                    <p id="history-summary">Loading history…</p>
+                </div>
+            </section>
+
+            <section class="charts-grid dashboard-page-section" data-dashboard-page="environment">
+                <article class="chart-card"><h3 id="co2-history-heading">CO₂ History</h3><div class="chart-container"><canvas id="co2-chart"></canvas></div></article>
+                <article class="chart-card unit2-only"><h3>TVOC History</h3><div class="chart-container"><canvas id="tvoc-chart"></canvas></div></article><article class="chart-card"><h3>Temperature History</h3><div class="chart-container"><canvas id="temperature-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Humidity History</h3><div class="chart-container"><canvas id="humidity-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Illuminance History</h3><div class="chart-container"><canvas id="illuminance-chart"></canvas></div></article>
+                <article class="chart-card full-width"><h3>Motion History</h3><div class="chart-container"><canvas id="motion-chart"></canvas></div></article>
+            </section>
+
+            <section class="toolbar dashboard-page-section" data-dashboard-page="outdoor">
+                <div>
+                    <h2>Outdoor Conditions</h2>
+                    <p id="outdoor-time">Waiting for outdoor data…</p>
+                </div>
+            </section>
+
+            <section class="cards-grid outdoor-cards-grid dashboard-page-section" data-dashboard-page="outdoor">
+                <article class="data-card outdoor-card">
+                    <h3>Outdoor Temperature</h3>
+                    <div class="value-row"><span id="outdoor-temperature" class="main-value">--</span><span class="unit">°C</span></div>
+                    <p class="sensor-label">Outdoor air temperature</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>Outdoor Humidity</h3>
+                    <div class="value-row"><span id="outdoor-humidity" class="main-value">--</span><span class="unit">%RH</span></div>
+                    <p class="sensor-label">Outdoor relative humidity</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>Wind Speed</h3>
+                    <div class="value-row"><span id="outdoor-wind-speed" class="main-value">--</span><span class="unit">m/s</span></div>
+                    <p class="sensor-label">Outdoor wind speed</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>Wind Direction</h3>
+                    <div class="value-row"><span id="outdoor-wind-direction" class="main-value">--</span><span class="unit">°</span></div>
+                    <p id="outdoor-wind-cardinal" class="sensor-label">Direction unavailable</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>Air Quality Index</h3>
+                    <div class="value-row"><span id="outdoor-aqi" class="main-value">--</span></div>
+                    <p id="outdoor-aqi-status" class="status-label neutral-text">No data</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>PM2.5</h3>
+                    <div class="value-row"><span id="outdoor-pm25" class="main-value">--</span><span class="unit">µg/m³</span></div>
+                    <p class="sensor-label">Fine particulate matter</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>PM10</h3>
+                    <div class="value-row"><span id="outdoor-pm10" class="main-value">--</span><span class="unit">µg/m³</span></div>
+                    <p class="sensor-label">Coarse particulate matter</p>
+                </article>
+                <article class="data-card outdoor-card">
+                    <h3>Weather</h3>
+                    <div id="outdoor-description" class="weather-description">--</div>
+                    <p class="sensor-label">Current outdoor condition</p>
+                </article>
+            </section>
+
+            <section class="charts-heading dashboard-page-section" data-dashboard-page="outdoor">
+                <div>
+                    <h2>Outdoor Trends</h2>
+                    <p id="outdoor-history-summary">Loading outdoor history…</p>
+                </div>
+            </section>
+
+            <section class="charts-grid dashboard-page-section" data-dashboard-page="outdoor">
+                <article class="chart-card"><h3>Outdoor Temperature</h3><div class="chart-container"><canvas id="outdoor-temperature-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Outdoor Humidity</h3><div class="chart-container"><canvas id="outdoor-humidity-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Wind Speed</h3><div class="chart-container"><canvas id="outdoor-wind-speed-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Wind Direction</h3><div class="chart-container"><canvas id="outdoor-wind-direction-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Outdoor AQI</h3><div class="chart-container"><canvas id="outdoor-aqi-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Outdoor Particulate Matter</h3><div class="chart-container"><canvas id="outdoor-pm-chart"></canvas></div></article>
+            </section>
+
+            <section class="toolbar dashboard-page-section" data-dashboard-page="energy">
+                <div>
+                    <h2>Energy Monitoring</h2>
+                    <p id="energy-time">Waiting for data…</p>
+                </div>
+            </section>
+
+            <section class="cards-grid energy-cards-grid dashboard-page-section" data-dashboard-page="energy">
+                <article class="data-card energy-card">
+                    <h3>Current</h3>
+                    <div class="value-row"><span id="energy-current" class="main-value">--</span><span class="unit">A</span></div>
+                    <p class="sensor-label">Measured RMS current</p>
+                </article>
+                <article class="data-card energy-card">
+                    <h3>Real Power</h3>
+                    <div class="value-row"><span id="energy-real-power" class="main-value">--</span><span class="unit">W</span></div>
+                    <p class="sensor-label">Estimated active power</p>
+                </article>
+                <article class="data-card energy-card">
+                    <h3>Apparent Power</h3>
+                    <div class="value-row"><span id="energy-apparent-power" class="main-value">--</span><span class="unit">VA</span></div>
+                    <p class="sensor-label">Voltage × measured current</p>
+                </article>
+                <article class="data-card energy-card">
+                    <h3>Interval Energy</h3>
+                    <div class="value-row"><span id="energy-interval" class="main-value">--</span><span class="unit">Wh</span></div>
+                    <p class="sensor-label">Energy used during the latest interval</p>
+                </article>
+                <article class="data-card energy-card">
+                    <h3>Total Energy</h3>
+                    <div class="value-row"><span id="energy-total" class="main-value">--</span><span class="unit">kWh</span></div>
+                    <p class="sensor-label">Cumulative energy tracked by the CT node</p>
+                </article>
+                <article class="data-card energy-card cooling-card">
+                    <h3>Portable Air Conditioner</h3>
+                    <div id="portable-ac-badge" class="large-badge neutral">NO DATA</div>
+                    <p id="portable-ac-details" class="sensor-label">Waiting for cooling status…</p>
+                </article>
+                
+                
+                
+                <article class="data-card energy-card heating-card">
+                    <h3>Heating</h3>
+                    <div id="heating-badge" class="large-badge neutral">NO DATA</div>
+                    <p id="heating-details" class="sensor-label">Waiting for heating status…</p>
+                </article>
+                
+                
+            </section>
+
+            <section class="charts-heading dashboard-page-section" data-dashboard-page="energy">
+                <div>
+                    <h2>Energy Trends, Cooling & Heating</h2>
+                    <p id="energy-history-summary">Loading history…</p>
+                </div>
+            </section>
+
+            <section class="charts-grid appliance-history-grid dashboard-page-section" data-dashboard-page="energy">
+                <article class="chart-card"><h3>Real Power History</h3><div class="chart-container"><canvas id="power-chart"></canvas></div></article>
+                <article class="chart-card"><h3>Cumulative Energy History</h3><div class="chart-container"><canvas id="energy-total-chart"></canvas></div></article>
+                <article class="chart-card appliance-history-card"><h3>Cooling — Recorded Status</h3><div class="chart-container appliance-state-chart"><canvas id="portable-ac-state-chart"></canvas></div></article>
+                <article class="chart-card appliance-history-card"><h3>Heating — ON / OFF History</h3><div class="chart-container appliance-state-chart"><canvas id="heating-state-chart"></canvas></div></article>
+                
+                
+            </section>
+
+            <section class="toolbar dashboard-page-section" data-dashboard-page="window">
+                <div>
+                    <h2>Window Monitoring</h2>
+                    <p id="window-time">Waiting for data…</p>
+                </div>
+            </section>
+
+<section class="cards-grid dashboard-page-section" data-dashboard-page="window"><article class="data-card window-card"><h3>Window 1</h3><div class="large-badge neutral" id="window-1-state">Unknown</div><p id="window-1-time">--</p><p>Last event duration: <span id="window-1-duration">--</span> min</p></article><article class="data-card window-card"><h3>Window 2</h3><div class="large-badge neutral" id="window-2-state">Unknown</div><p id="window-2-time">--</p><p>Last event duration: <span id="window-2-duration">--</span> min</p></article></section>            <section class="charts-heading dashboard-page-section" data-dashboard-page="window">
+                <div>
+                    <h2>Window History</h2>
+                    <p id="window-history-summary">Loading history…</p>
+                </div>
+            </section>
+
+            <section class="charts-grid dashboard-page-section" data-dashboard-page="window">
+                <article class="chart-card full-width"><h3>Window 1 History</h3><div class="chart-container"><canvas id="window-1-chart"></canvas></div></article><article class="chart-card full-width"><h3>Window 2 History</h3><div class="chart-container"><canvas id="window-2-chart"></canvas></div></article>
+            </section>
+
+            <section class="toolbar dashboard-page-section" data-dashboard-page="surveys">
+                <div>
+                    <h2>Window EMA</h2>
+                    <p id="ema-time">Waiting for a window-opening survey…</p>
+                </div>
+            </section>
+
+            <section id="ema-events" class="ema-events dashboard-page-section" data-dashboard-page="surveys">
+                <p class="ema-empty">Survey integration pending schema and permission verification.</p>
+            </section>
+
+            <section class="toolbar section-divider dashboard-page-section" data-dashboard-page="surveys">
+                <div>
+                    <h2>Daily Comfort Questionnaire</h2>
+                    <p>Active questionnaires for User 1 and User 2</p>
+                </div>
+            </section>
+
+            <section id="daily-events" class="daily-events dashboard-page-section" data-dashboard-page="surveys">
+                <p class="daily-empty">Survey integration pending schema and permission verification.</p>
+            </section>
+
+            <section class="system-information">
+                <span>Cloud refresh: <strong>30 seconds</strong></span>
+                <span>Last refreshed: <strong id="last-refresh">--</strong></span>
+                <span>Signed in as: <strong id="signed-in-email">--</strong></span>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="./supabase-config.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>
