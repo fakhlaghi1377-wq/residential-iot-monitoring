@@ -172,6 +172,9 @@
                     <div id="outdoor-description" class="weather-description">--</div>
                     <p class="sensor-label">Current outdoor condition</p>
                 </article>
+<article class="data-card outdoor-card"><h3>CO</h3><div class="value-row"><span id="outdoor-co" class="main-value">--</span><span class="unit">µg/m³</span></div></article>
+<article class="data-card outdoor-card"><h3>NO₂</h3><div class="value-row"><span id="outdoor-no2" class="main-value">--</span><span class="unit">µg/m³</span></div></article>
+<article class="data-card outdoor-card"><h3>O₃</h3><div class="value-row"><span id="outdoor-o3" class="main-value">--</span><span class="unit">µg/m³</span></div></article>
             </section>
 
             <section class="charts-heading dashboard-page-section" data-dashboard-page="outdoor">
@@ -186,8 +189,9 @@
                 <article class="chart-card"><h3>Outdoor Humidity</h3><div class="chart-container"><canvas id="outdoor-humidity-chart"></canvas></div></article>
                 <article class="chart-card"><h3>Wind Speed</h3><div class="chart-container"><canvas id="outdoor-wind-speed-chart"></canvas></div></article>
                 <article class="chart-card"><h3>Wind Direction</h3><div class="chart-container"><canvas id="outdoor-wind-direction-chart"></canvas></div></article>
-                <article class="chart-card"><h3>Outdoor AQI</h3><div class="chart-container"><canvas id="outdoor-aqi-chart"></canvas></div></article>
+                <article class="chart-card"><h3>OpenWeather AQI (1–5)</h3><div class="chart-container"><canvas id="outdoor-aqi-chart"></canvas></div></article>
                 <article class="chart-card"><h3>Outdoor Particulate Matter</h3><div class="chart-container"><canvas id="outdoor-pm-chart"></canvas></div></article>
+<article class="chart-card"><h3>Outdoor Gases</h3><div class="chart-container"><canvas id="outdoor-gas-chart"></canvas></div></article>
             </section>
 
             <section class="toolbar dashboard-page-section" data-dashboard-page="energy">
@@ -224,9 +228,9 @@
                     <p class="sensor-label">Cumulative energy tracked by the CT node</p>
                 </article>
                 <article class="data-card energy-card cooling-card">
-                    <h3>Portable Air Conditioner</h3>
-                    <div id="portable-ac-badge" class="large-badge neutral">NO DATA</div>
-                    <p id="portable-ac-details" class="sensor-label">Waiting for cooling status…</p>
+                    <h3>Cooling</h3>
+                    <div id="cooling-badge" class="large-badge neutral">NO DATA</div>
+                    <p id="cooling-details" class="sensor-label">Waiting for cooling status…</p>
                 </article>
                 
                 
@@ -250,7 +254,7 @@
             <section class="charts-grid appliance-history-grid dashboard-page-section" data-dashboard-page="energy">
                 <article class="chart-card"><h3>Real Power History</h3><div class="chart-container"><canvas id="power-chart"></canvas></div></article>
                 <article class="chart-card"><h3>Cumulative Energy History</h3><div class="chart-container"><canvas id="energy-total-chart"></canvas></div></article>
-                <article class="chart-card appliance-history-card"><h3>Cooling — Recorded Status</h3><div class="chart-container appliance-state-chart"><canvas id="portable-ac-state-chart"></canvas></div></article>
+                <article class="chart-card appliance-history-card"><h3>Cooling — Recorded Status</h3><div class="chart-container appliance-state-chart"><canvas id="cooling-state-chart"></canvas></div></article>
                 <article class="chart-card appliance-history-card"><h3>Heating — ON / OFF History</h3><div class="chart-container appliance-state-chart"><canvas id="heating-state-chart"></canvas></div></article>
                 
                 
@@ -275,27 +279,18 @@
             </section>
 
             <section class="toolbar dashboard-page-section" data-dashboard-page="surveys">
-                <div>
-                    <h2>Window EMA</h2>
-                    <p id="ema-time">Waiting for a window-opening survey…</p>
-                </div>
+                <div><h2>Research Questionnaires</h2><p id="survey-status" aria-live="polite">Loading…</p></div>
+                <label>Unit <select id="survey-unit"><option value="">All units</option><option>1</option><option>2</option></select></label>
+                <label>Occupant <select id="survey-person"><option value="">All occupants</option></select></label>
+                <label>Type <select id="survey-type"><option value="">All questionnaires</option><option value="INITIAL">Initial</option><option value="DAILY">Daily</option><option value="WINDOW_OPEN">Window EMA</option></select></label>
+                <label>From <input type="date" id="survey-from"></label><label>To <input type="date" id="survey-to"></label>
+                <button class="secondary-button" id="survey-export">Export filtered CSV</button>
             </section>
-
-            <section id="ema-events" class="ema-events dashboard-page-section" data-dashboard-page="surveys">
-                <p class="ema-empty">Survey integration pending schema and permission verification.</p>
-            </section>
-
-            <section class="toolbar section-divider dashboard-page-section" data-dashboard-page="surveys">
-                <div>
-                    <h2>Daily Comfort Questionnaire</h2>
-                    <p>Active questionnaires for User 1 and User 2</p>
-                </div>
-            </section>
-
-            <section id="daily-events" class="daily-events dashboard-page-section" data-dashboard-page="surveys">
-                <p class="daily-empty">Survey integration pending schema and permission verification.</p>
-            </section>
-
+            <section id="survey-results" class="daily-events dashboard-page-section" data-dashboard-page="surveys"></section>
+            <section class="toolbar dashboard-page-section" data-dashboard-page="environment"><button class="secondary-button" id="export-indoor">Export indoor CSV</button><button class="secondary-button" id="export-merged">Export merged CSV</button></section>
+            <section class="toolbar dashboard-page-section" data-dashboard-page="outdoor"><button class="secondary-button" id="export-outdoor">Export outdoor CSV</button></section>
+            <section class="toolbar dashboard-page-section" data-dashboard-page="energy"><button class="secondary-button" id="export-energy">Export energy CSV</button></section>
+            <section class="toolbar dashboard-page-section" data-dashboard-page="window"><button class="secondary-button" id="export-window">Export window CSV</button></section>
             <section class="system-information">
                 <span>Cloud refresh: <strong>30 seconds</strong></span>
                 <span>Last refreshed: <strong id="last-refresh">--</strong></span>

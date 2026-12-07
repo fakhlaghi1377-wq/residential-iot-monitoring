@@ -46,7 +46,7 @@ const ENVIRONMENT_COLUMNS = [
 ].join(",");
 
 const OUTDOOR_WEATHER_COLUMNS = [
-    "recorded_at",
+    "recorded_at", "source_recorded_at",
     "temperature_c",
     "humidity_percent",
     "wind_speed_mps",
@@ -72,36 +72,7 @@ const ENERGY_COLUMNS = [
     "heating_on"
 ].join(",");
 
-const WINDOW_COLUMNS = [
-    "id",
-    "recorded_at",
-    "record_id",
-    "window_state",
-    "is_transition",
-    "image_path",
-    "vision_window_state",
-    "vision_confidence",
-    "open_duration_seconds"
-].join(",");
 
-const EMA_COLUMNS = [
-    "id",
-    "survey_type",
-    "survey_slot",
-    "occupant_id",
-    "claimed_by_occupant_id",
-    "status",
-    "access_token",
-    "scheduled_for",
-    "expires_at",
-    "window_opened_at",
-    "created_at"
-].join(",");
-
-const OCCUPANT_COLUMNS = [
-    "id",
-    "occupant_code"
-].join(",");
 
 let session = null;
 let refreshTimer = null;
@@ -439,6 +410,7 @@ function updateLatestOutdoorWeather(weather) {
     setText("outdoor-pm25", formatNumber(weather.pm25_ug_m3, 1));
     setText("outdoor-pm10", formatNumber(weather.pm10_ug_m3, 1));
     setText("outdoor-description", weather.weather_description || "--");
+    for (const [id, field] of [["outdoor-co","co_ug_m3"],["outdoor-no2","no2_ug_m3"],["outdoor-o3","o3_ug_m3"]]) setText(id, formatNumber(weather[field],2));
     setText("outdoor-time", `Latest outdoor measurement: ${formatDateTime(weather.recorded_at)}`);
     updateOutdoorAqiStatus(weather.aqi);
 }
@@ -509,14 +481,14 @@ function updateCoolingCards(rows) {
         .filter((row) => row?.recorded_at)
         .sort((a, b) => new Date(b.recorded_at) - new Date(a.recorded_at))
         .slice(0, 1);
-    const badge = byId("portable-ac-badge");
+    const badge = byId("cooling-badge");
     if (!badge) return;
 
     const latest = recent[0];
     if (!latest) {
         badge.textContent = "NO DATA";
         badge.className = "large-badge neutral";
-        setText("portable-ac-details", "No energy or vibration data available");
+        setText("cooling-details", "No cooling data available");
         return;
     }
 
@@ -538,7 +510,7 @@ function updateCoolingCards(rows) {
         badge.className = "large-badge neutral";
     }
     setText(
-        "portable-ac-details",
+        "cooling-details",
         `Recorded cooling status · ${formatDateTime(latest.recorded_at)}`
     );
 }
@@ -584,222 +556,6 @@ async function fetchWindowHistory(hours) {
  const since=new Date(Date.now()-hours*3600000).toISOString();
  return fetchPagedRows((a,b)=>client.from(unitTable).select("id,recorded_at,window_id,window_event").eq("record_type","WINDOW_EVENT").gte("recorded_at",since).order("recorded_at").order("id").range(a,b),1000,10000);
 }
-async function fetchPendingEma() {
-    const { data, error } = await client
-        .from(CONFIG.SURVEY_EVENTS_TABLE)
-        .select(EMA_COLUMNS)
-        .eq("survey_type", "WINDOW_OPEN")
-        .order("created_at", { ascending: false })
-        .limit(20);
-    if (error) throw error;
-
-    const now = Date.now();
-    return (data || []).filter((row) => {
-        const status = String(row.status || "").toUpperCase();
-        const expiresAt = row.expires_at
-            ? new Date(row.expires_at).getTime()
-            : Number.POSITIVE_INFINITY;
-        return status === "PENDING"
-            && Boolean(row.access_token)
-            && expiresAt > now;
-    });
-}
-
-async function fetchLatestDaily() {
-    const { data, error } = await client
-        .from(CONFIG.SURVEY_EVENTS_TABLE)
-        .select(EMA_COLUMNS)
-        .neq("survey_type", "WINDOW_OPEN")
-        .in("status", ["PENDING", "CLAIMED"])
-        .order("scheduled_for", { ascending: false, nullsFirst: false })
-        .limit(50);
-    if (error) throw error;
-
-    const now = Date.now();
-    return (data || []).filter((row) => {
-        const expiresAt = row.expires_at
-            ? new Date(row.expires_at).getTime()
-            : Number.POSITIVE_INFINITY;
-        return Boolean(row.access_token) && expiresAt > now;
-    });
-}
-
-async function attachOccupants(events) {
-    const list = (Array.isArray(events) ? events : [events]).filter(Boolean);
-    if (!list.length) return Array.isArray(events) ? [] : null;
-
-    const occupantIds = [...new Set(list
-        .map((event) => event.occupant_id || event.claimed_by_occupant_id)
-        .filter(Boolean))];
-    if (!occupantIds.length) return Array.isArray(events) ? list : list[0];
-
-    const { data, error } = await client
-        .from(CONFIG.OCCUPANTS_TABLE)
-        .select(OCCUPANT_COLUMNS)
-        .in("id", occupantIds);
-    if (error) throw error;
-
-    const occupantById = new Map((data || []).map((occupant) => [
-        String(occupant.id),
-        occupant
-    ]));
-    const attached = list.map((event) => ({
-        ...event,
-        occupant: occupantById.get(String(
-            event.occupant_id || event.claimed_by_occupant_id
-        )) || null
-    }));
-    return Array.isArray(events) ? attached : attached[0];
-}
-
-async function attachOccupantsSafely(events) {
-    try {
-        return await attachOccupants(events);
-    } catch (error) {
-        console.error("Could not load occupant labels:", error);
-        return events;
-    }
-}
-
-function occupantLabel(event) {
-    const raw = String(
-        event?.occupant?.occupant_code
-        || event?.occupant?.display_name
-        || ""
-    ).trim();
-
-    const numberMatch = raw.match(/(\d+)\s*$/);
-    if (numberMatch) return `User ${Number(numberMatch[1])}`;
-    return raw;
-}
-
-function updatePendingEma(events) {
-    const container = byId("ema-events");
-    if (!container) return;
-    container.replaceChildren();
-    const pendingEvents = events || [];
-    if (!pendingEvents.length) {
-        setText("ema-time", "No window-opening EMA has been created yet.");
-        const empty = document.createElement("p");
-        empty.className = "ema-empty";
-        empty.textContent = "No pending EMA questionnaire.";
-        container.append(empty);
-        return;
-    }
-    setText("ema-time", `${pendingEvents.length} pending window-opening EMA questionnaire(s)`);
-    pendingEvents.forEach((event, index) => {
-            const openedAt = event.window_opened_at || event.scheduled_for || event.created_at;
-            const card = document.createElement("article");
-            card.className = "ema-event-card";
-            const title = document.createElement("h3");
-            title.textContent = `EMA ${pendingEvents.length - index}`;
-            const opened = document.createElement("p");
-            opened.textContent = `Opened: ${formatDateTime(openedAt)}`;
-            const expiry = document.createElement("p");
-            expiry.textContent = event.expires_at
-                ? `Available until: ${formatDateTime(event.expires_at)}`
-                : "No expiry time";
-            const link = document.createElement("a");
-            const query = new URLSearchParams({
-                event: String(event.id),
-                token: String(event.access_token)
-            });
-            link.className = "ema-link";
-            link.href = `${CONFIG.EMA_SURVEY_BASE_URL.replace(/\/$/, "")}/?${query}`;
-            link.target = "_blank";
-            link.rel = "noopener";
-            link.textContent = "Open";
-            card.append(title, opened, expiry, link);
-            container.append(card);
-    });
-}
-
-function dailySlotLabel(event) {
-    const slot = String(event?.survey_slot || "").toLowerCase();
-    const labels = {
-        morning: "Morning questionnaire",
-        afternoon: "Afternoon questionnaire",
-        evening: "Evening questionnaire"
-    };
-    if (labels[slot]) return labels[slot];
-
-    const type = String(event?.survey_type || "").toUpperCase();
-    if (type.includes("MORNING")) return labels.morning;
-    if (type.includes("AFTERNOON")) return labels.afternoon;
-    if (type.includes("EVENING")) return labels.evening;
-    return "Daily comfort questionnaire";
-}
-
-function dailySlotTime(event) {
-    const slot = String(event?.survey_slot || "").toLowerCase();
-    if (slot === "morning") return "09:00";
-    if (slot === "afternoon") return "14:00";
-    if (slot === "evening") return "20:00";
-
-    const type = String(event?.survey_type || "").toUpperCase();
-    if (type.includes("MORNING")) return "09:00";
-    if (type.includes("AFTERNOON")) return "14:00";
-    if (type.includes("EVENING")) return "20:00";
-    return "";
-}
-
-function updateLatestDaily(events) {
-    const container = byId("daily-events");
-    if (!container) return;
-    container.replaceChildren();
-
-    const activeEvents = (events || []).filter((event) => {
-        const status = String(event.status || "").toUpperCase();
-        const expiresAt = event.expires_at
-            ? new Date(event.expires_at).getTime()
-            : Number.POSITIVE_INFINITY;
-        return ["PENDING", "CLAIMED"].includes(status)
-            && Boolean(event.access_token)
-            && expiresAt > Date.now();
-    });
-
-    if (!activeEvents.length) {
-        const empty = document.createElement("p");
-        empty.className = "daily-empty";
-        empty.textContent = "No active daily questionnaire.";
-        container.append(empty);
-        return;
-    }
-
-    activeEvents
-        .sort((a, b) => (occupantLabel(a) || "").localeCompare(
-            occupantLabel(b) || "", undefined, { numeric: true }
-        ))
-        .forEach((event) => {
-            const user = occupantLabel(event);
-            const card = document.createElement("article");
-            card.className = "daily-event-card";
-
-            const details = document.createElement("div");
-            const title = document.createElement("h3");
-            title.textContent = dailySlotLabel(event);
-            const schedule = document.createElement("p");
-            schedule.className = "daily-meta";
-            schedule.textContent = [user, dailySlotTime(event)]
-                .filter(Boolean)
-                .join(" · ");
-            details.append(title, schedule);
-
-            const link = document.createElement("a");
-            const query = new URLSearchParams({
-                event: String(event.id),
-                token: String(event.access_token)
-            });
-            link.className = "ema-link";
-            link.href = `${CONFIG.DAILY_SURVEY_BASE_URL.replace(/\/$/, "")}?${query}`;
-            link.target = "_blank";
-            link.rel = "noopener";
-            link.textContent = "Open";
-            card.append(details, link);
-            container.append(card);
-        });
-}
-
 async function updateWindowSummary(rows) {
  rows.forEach((r,i)=>{const n=i+1;setText(`window-${n}-state`,r?.window_event||"Unknown");setText(`window-${n}-time`,r?formatDateTime(r.recorded_at):"No event");setText(`window-${n}-duration`,r?.window_duration_ms==null?"--":formatNumber(r.window_duration_ms/60000,1));});
  setText("window-time","Latest recorded events (startup reports may not be transitions)");
@@ -926,7 +682,8 @@ function aggregateOutdoorHistory(rows, historyHours) {
         wind_direction_deg: average(items, "wind_direction_deg"),
         aqi: average(items, "aqi"),
         pm25_ug_m3: average(items, "pm25_ug_m3"),
-        pm10_ug_m3: average(items, "pm10_ug_m3")
+        pm10_ug_m3: average(items, "pm10_ug_m3"),
+        co_ug_m3: average(items,"co_ug_m3"), no2_ug_m3: average(items,"no2_ug_m3"), o3_ug_m3: average(items,"o3_ug_m3")
     }));
 }
 
@@ -1101,15 +858,15 @@ function applianceStateChart(name, canvasId, points, historyHours, color, label)
     });
 }
 
-function updatePortableAcHistoryChart(rows, historyHours) {
+function updateCoolingHistoryChart(rows, historyHours) {
     updateStoredStateHistoryChart(
         rows,
         historyHours,
         "cooling_on",
-        "portableAcState",
-        "portable-ac-state-chart",
+        "coolingState",
+        "cooling-state-chart",
         "#0ea5e9",
-        "Portable Air Conditioner"
+        "Cooling"
     );
 }
 
@@ -1175,6 +932,7 @@ function updateOutdoorCharts(rawRows, historyHours) {
         dataset("PM10", "pm10_ug_m3", "#9333ea")
     ], "µg/m³");
 
+    lineChart("outdoorGas", "outdoor-gas-chart", labels, [dataset("CO","co_ug_m3","#64748b"),dataset("NO₂","no2_ug_m3","#2563eb"),dataset("O₃","o3_ug_m3","#16a34a")], "µg/m³");
     const capped = rawRows.length >= Number(CONFIG.MAX_HISTORY_ROWS);
     setText(
         "outdoor-history-summary",
@@ -1186,6 +944,7 @@ async function refreshDashboard() {
     if (!session || refreshInProgress) return;
     if (document.visibilityState === "hidden") return;
     refreshInProgress = true;
+    const refreshUser = session.user.id;
 
     try {
         updateConnectionStatus(true, "Updating…");
@@ -1200,10 +959,10 @@ async function refreshDashboard() {
             fetchEnergyHistory(hours),
             fetchWindowSummary(),
             fetchWindowHistory(hours),
-            Promise.reject(new Error("Survey integration pending")),
-            Promise.reject(new Error("Survey integration pending"))
+            fetchResearchSurveys()
         ]);
 
+        if (session?.user?.id !== refreshUser) { resetHistoryCache(); return; }
         const [
             latestResult,
             historyResult,
@@ -1213,24 +972,11 @@ async function refreshDashboard() {
             energyHistoryResult,
             windowSummaryResult,
             windowHistoryResult,
-            pendingEmaResult,
-            latestDailyResult
+            surveyResult
         ] = results;
 
-        if (pendingEmaResult.status === "fulfilled") {
-            updatePendingEma(pendingEmaResult.value);
-        } else {
-            console.error("EMA refresh failed:", pendingEmaResult.reason);
-            setText("ema-time", "Could not load EMA questionnaires.");
-        }
-
-        if (latestDailyResult.status === "fulfilled") {
-            const latestDailyWithOccupants =
-                await attachOccupantsSafely(latestDailyResult.value);
-            updateLatestDaily(latestDailyWithOccupants);
-        } else {
-            console.error("Daily survey refresh failed:", latestDailyResult.reason);
-        }
+        if (surveyResult.status === "fulfilled") renderResearchSurveys(surveyResult.value);
+        else { surveyData = null; byId("survey-results").replaceChildren(); setText("survey-status", "Survey data unavailable: " + surveyResult.reason.message); }
 
         if (latestResult.status === "fulfilled") updateLatest(latestResult.value);
         else console.error("Latest environment refresh failed:", latestResult.reason);
@@ -1239,7 +985,7 @@ async function refreshDashboard() {
         else console.error("Environment history refresh failed:", historyResult.reason);
 
         if (latestOutdoorResult.status === "fulfilled") updateLatestOutdoorWeather(latestOutdoorResult.value);
-        else console.error("Latest outdoor refresh failed:", latestOutdoorResult.reason);
+        else setText("outdoor-time", "Outdoor data unavailable: " + latestOutdoorResult.reason.message);
 
         if (outdoorHistoryResult.status === "fulfilled") updateOutdoorCharts(outdoorHistoryResult.value, hours);
         else console.error("Outdoor history refresh failed:", outdoorHistoryResult.reason);
@@ -1253,12 +999,12 @@ async function refreshDashboard() {
         if (energyHistoryResult.status === "fulfilled") {
             updateEnergyCharts(energyHistoryResult.value, hours);
             updateCoolingCards(energyHistoryResult.value);
-            updatePortableAcHistoryChart(energyHistoryResult.value, hours);
+            updateCoolingHistoryChart(energyHistoryResult.value, hours);
             updateHeatingHistoryChart(energyHistoryResult.value, hours);
         }
         else console.error("Energy history refresh failed:", energyHistoryResult.reason);
 
-        if (windowHistoryResult.status === "fulfilled") updateWindowChart(windowHistoryResult.value, hours);
+        if (windowHistoryResult.status === "fulfilled") { historyCache.window = windowHistoryResult.value; updateWindowChart(windowHistoryResult.value, hours); }
         else console.error("Window history refresh failed:", windowHistoryResult.reason);
 
         if (windowSummaryResult.status === "fulfilled") {
@@ -1318,36 +1064,84 @@ function startDashboard() {
         Number(CONFIG.REFRESH_INTERVAL_MS) || 30000
     );
 
-    const surveyChannel = client
-        .channel("dashboard-survey-events")
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: CONFIG.SURVEY_EVENTS_TABLE
-            },
-            () => refreshDashboard()
-        )
-        .subscribe((status) => {
-            if (status === "CHANNEL_ERROR") {
-                console.warn("Survey Realtime unavailable; polling remains active.");
-            }
-        });
-
-    realtimeChannels.push(surveyChannel);
 
 }
 
-function renderSession(newSession) {
+let surveyData = null;
+async function allRows(table, columns) {
+    const rows=[];
+    for(let offset=0;;offset+=1000){
+        const {data,error}=await client.from(table).select(columns).order("id").range(offset,offset+999);
+        if(error) throw error;
+        rows.push(...data); if(data.length<1000) return rows;
+    }
+}
+async function fetchResearchSurveys(){
+    const [people,events,responses]=await Promise.all([
+        allRows("occupants","id,unit_id,occupant_code,display_name,is_active"),
+        allRows("survey_events","id,unit_id,window_id,survey_type,status,occupant_id,claimed_by_occupant_id,scheduled_for,expires_at,window_opened_at,created_at,survey_date,survey_slot,questionnaire_version"),
+        allRows("survey_responses","id,survey_event_id,occupant_id,response_type,answers,submitted_at")
+    ]);
+    return {people,events,responses};
+}
+function surveyRows(){
+    if(!surveyData) return [];
+    const {people,events,responses}=surveyData;
+    const persons=new Map(people.map(p=>[p.id,p]));
+    const grouped=new Map(); for(const r of responses){if(!grouped.has(r.survey_event_id)) grouped.set(r.survey_event_id,[]);grouped.get(r.survey_event_id).push(r);}
+    const u=byId("survey-unit").value,p=byId("survey-person").value,t=byId("survey-type").value,f=byId("survey-from").value,z=byId("survey-to").value;
+    return events.flatMap(e=>(grouped.get(e.id)||[null]).map(r=>{
+        const person=r?.occupant_id||e.occupant_id||e.claimed_by_occupant_id;
+        const time=r?.submitted_at||e.scheduled_for||e.window_opened_at||e.created_at;
+        const date=time?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(time)):"";
+        return {...e,person_id:person,occupant_code:persons.get(person)?.occupant_code||"Unassigned",response_id:r?.id,response_type:r?.response_type,submitted_at:r?.submitted_at,answers:r?.answers,date};
+    })).filter(e=>(!u||String(e.unit_id)===u)&&(!p||e.person_id===p)&&(!t||(t==="DAILY"?e.survey_type.startsWith("DAILY"):e.survey_type===t))&&(!f||e.date>=f)&&(!z||e.date<=z)).sort((a,b)=>String(b.submitted_at||b.created_at).localeCompare(String(a.submitted_at||a.created_at)));
+}
+function renderResearchSurveys(data){
+    surveyData=data; const select=byId("survey-person"), previous=select.value;
+    select.replaceChildren(new Option("All occupants",""));
+    for(const p of data.people) select.add(new Option(`Unit ${p.unit_id} · ${p.occupant_code}`,p.id));
+    select.value=previous; if(select.selectedIndex<0) select.selectedIndex=0;
+    drawSurveys();
+}
+function drawSurveys(){
+    const root=byId("survey-results");root.replaceChildren();if(!surveyData)return;
+    const rows=surveyRows();setText("survey-status",`${rows.length} matching event/response rows · showing up to 200; CSV includes all matches`);
+    for(const kind of ["Initial","Daily","Window EMA"]){
+        const section=document.createElement("article");section.className="data-card";const heading=document.createElement("h2");heading.textContent=kind;section.append(heading);
+        const matches=rows.filter(r=>kind==="Initial"?r.survey_type==="INITIAL":kind==="Daily"?r.survey_type.startsWith("DAILY"):r.survey_type==="WINDOW_OPEN");
+        if(!matches.length){const p=document.createElement("p");p.textContent="No matching questionnaires";section.append(p);}
+        for(const r of matches.slice(0,200)){const d=document.createElement("details"), summary=document.createElement("summary"), pre=document.createElement("pre");summary.textContent=`Unit ${r.unit_id} · ${r.occupant_code} · ${r.survey_type} ${r.survey_slot||""} · ${r.status} · ${r.response_type||"No response"} · ${formatDateTime(r.submitted_at||r.scheduled_for||r.created_at)}`;pre.textContent=JSON.stringify(r.answers??{},null,2);pre.style.whiteSpace="pre-wrap";d.append(summary,pre);section.append(d);}root.append(section);
+    }
+}
+function downloadCsv(name,rows){
+    if(!rows.length){alert("No data to export");return;}
+    const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+    const cell=v=>{let s=v==null?"":typeof v==="object"?JSON.stringify(v):String(v);if(typeof v==="string"&&/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+    const blob=new Blob(["\ufeff",keys.map(cell).join(","),"\r\n",rows.map(r=>keys.map(k=>cell(r[k])).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+for(const id of ["survey-unit","survey-person","survey-type","survey-from","survey-to"])byId(id).addEventListener("change",drawSurveys);
+byId("survey-export").onclick=()=>downloadCsv("questionnaires",surveyRows());
+for(const [id,key] of [["export-indoor","environment"],["export-outdoor","outdoor"],["export-energy","energy"],["export-window","window"]])byId(id).onclick=()=>downloadCsv(`unit_${unit}_${key}`,historyCache[key]);
+byId("export-merged").onclick=()=>{
+    const nearest=(rows,time,limit)=>{let best=null,delta=limit+1;for(const r of rows){const d=Math.abs(Date.parse(r.recorded_at)-time);if(d<delta){best=r;delta=d;}}return delta<=limit?best:null;};
+    const prefix=(r,p)=>Object.fromEntries(Object.entries(r||{}).map(([k,v])=>[p+k,v]));
+    downloadCsv(`unit_${unit}_merged`,historyCache.environment.map(r=>({...r,...prefix(nearest(historyCache.energy,Date.parse(r.recorded_at),60000),"energy_"),...prefix(nearest(historyCache.outdoor,Date.parse(r.recorded_at),300000),"outdoor_")})));
+};
+let authGeneration = 0;
+async function renderSession(newSession) {
+    const generation = ++authGeneration;
+    stopDashboard(); session = null; surveyData = null;
+    byId("survey-results").replaceChildren();
+    setHidden("dashboard-view", true); setHidden("login-view", false);
+    if (!newSession?.user) return;
+    const {data,error} = await client.from("dashboard_users").select("user_id").eq("user_id",newSession.user.id).maybeSingle();
+    if (generation !== authGeneration) return;
+    if (error || !data) { setText("login-message","Researcher access required."); return; }
     session = newSession;
-    const signedIn = Boolean(session?.user);
-    setHidden("login-view", signedIn);
-    setHidden("dashboard-view", !signedIn);
-    setText("signed-in-email", session?.user?.email || "--");
-    setText("login-message", "");
-    if (signedIn) startDashboard();
-    else stopDashboard();
+    setHidden("login-view",true); setHidden("dashboard-view",false);
+    setText("signed-in-email",session.user.email); setText("login-message", "");
+    startDashboard();
 }
 
 byId("login-form")?.addEventListener("submit", async (event) => {
